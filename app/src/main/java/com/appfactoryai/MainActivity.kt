@@ -3,237 +3,638 @@ package com.appfactoryai
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.FolderSpecial
 import androidx.compose.material.icons.filled.Gamepad
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val Ink = Color(0xFF10111B)
-private val Panel = Color(0xFF1B1D2B)
-private val Purple = Color(0xFF8B6CFF)
-private val Muted = Color(0xFFAAAFC2)
+private val BgDeep = Color(0xFF0B0D14)
+private val SurfaceCard = Color(0xFF151823)
+private val SurfaceElevated = Color(0xFF1E2232)
+private val BorderSubtle = Color(0xFF2A2F45)
+private val PrimaryViolet = Color(0xFF8B6CFF)
+private val AccentCyan = Color(0xFF38BDF8)
+private val TextPrimary = Color(0xFFF8FAFC)
+private val TextSecondary = Color(0xFF94A3B8)
+
+data class FactoryProject(
+    val id: Long,
+    val name: String,
+    val category: String
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { AppFactoryHome() }
+        setContent { AppFactoryRoot() }
+    }
+}
+
+@Composable
+fun AppFactoryRoot() {
+    val projects = remember { mutableStateListOf<FactoryProject>() }
+    var activeProject by remember { mutableStateOf<FactoryProject?>(null) }
+
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        MaterialTheme(
+            colorScheme = darkColorScheme(
+                primary = PrimaryViolet,
+                secondary = AccentCyan,
+                background = BgDeep,
+                surface = SurfaceCard,
+                onPrimary = Color.White,
+                onBackground = TextPrimary,
+                onSurface = TextPrimary
+            )
+        ) {
+            val current = activeProject
+            if (current != null) {
+                ProjectWorkspaceScreen(
+                    project = current,
+                    onBack = { activeProject = null }
+                )
+            } else {
+                AppFactoryHomeScreen(
+                    projects = projects,
+                    onCreateProject = { name, category ->
+                        val created = FactoryProject(
+                            id = System.currentTimeMillis(),
+                            name = name.trim(),
+                            category = category
+                        )
+                        projects.add(0, created)
+                        activeProject = created
+                    },
+                    onOpenProject = { activeProject = it },
+                    onDeleteProject = { projects.remove(it) }
+                )
+            }
+        }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppFactoryHome() {
-    var showCreate by remember { mutableStateOf(false) }
+fun AppFactoryHomeScreen(
+    projects: List<FactoryProject>,
+    onCreateProject: (String, String) -> Unit,
+    onOpenProject: (FactoryProject) -> Unit,
+    onDeleteProject: (FactoryProject) -> Unit
+) {
+    var showCreateDialog by remember { mutableStateOf(false) }
     var projectName by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("تطبيق Android") }
 
-    MaterialTheme(
-        colorScheme = darkColorScheme(primary = Purple)
-    ) {
-        Scaffold(
-            containerColor = Ink,
-            floatingActionButton = {
-                ExtendedFloatingActionButton(
-                    onClick = { showCreate = true },
-                    containerColor = Purple,
-                    contentColor = Color.White,
-                    icon = { Icon(Icons.Default.Add, null) },
-                    text = { Text("مشروع جديد") }
-                )
-            }
-        ) { padding ->
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(20.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+    Scaffold(
+        containerColor = BgDeep,
+        topBar = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            color = Purple,
-                            shape = RoundedCornerShape(14.dp)
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(
+                            Brush.linearGradient(listOf(PrimaryViolet, AccentCyan))
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AutoAwesome,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "APP FACTORY AI",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = TextPrimary,
+                        letterSpacing = 0.5.sp
+                    )
+                    Text(
+                        text = "استوديو بناء التطبيقات والألعاب الذكي",
+                        fontSize = 12.sp,
+                        color = TextSecondary
+                    )
+                }
+                Surface(
+                    color = SurfaceElevated,
+                    shape = CircleShape,
+                    border = BorderStroke(1.dp, BorderSubtle)
+                ) {
+                    Text(
+                        text = "v0.2",
+                        color = AccentCyan,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { showCreateDialog = true },
+                containerColor = PrimaryViolet,
+                contentColor = Color.White,
+                shape = RoundedCornerShape(16.dp),
+                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                text = {
+                    Text(
+                        text = "مشروع جديد",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                }
+            )
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            item {
+                Surface(
+                    color = SurfaceCard,
+                    shape = RoundedCornerShape(24.dp),
+                    border = BorderStroke(1.dp, BorderSubtle)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        PrimaryViolet.copy(alpha = 0.16f),
+                                        SurfaceCard
+                                    )
+                                )
+                            )
+                            .padding(22.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "مصنع التطبيقات بين إيديك",
+                            color = TextPrimary,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 30.sp
+                        )
+                        Text(
+                            text = "حوّل فكرتك إلى تطبيق أندرويد متكامل أو لعبة تفاعلية باستخدام الذكاء الاصطناعي والمحرر المرئي.",
+                            color = TextSecondary,
+                            fontSize = 14.sp,
+                            lineHeight = 22.sp
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Button(
+                            onClick = { showCreateDialog = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryViolet),
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
                         ) {
-                            Icon(
-                                Icons.Default.Apps,
-                                null,
-                                modifier = Modifier.padding(12.dp).size(28.dp),
-                                tint = Color.White
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text(
-                                "APP FACTORY AI",
-                                fontSize = 20.sp,
+                                text = "ابدأ مشروعك الأول",
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                            Text(
-                                "حوّل أفكارك إلى تطبيقات",
-                                color = Muted,
-                                fontSize = 12.sp
+                                fontSize = 14.sp
                             )
                         }
                     }
                 }
+            }
 
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "مشروعاتي",
+                        color = TextPrimary,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "${projects.size} مشروع",
+                        color = TextSecondary,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+
+            if (projects.isEmpty()) {
                 item {
                     Surface(
-                        color = Panel,
-                        shape = RoundedCornerShape(22.dp)
+                        color = SurfaceCard,
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, BorderSubtle)
                     ) {
-                        Column(
-                            Modifier.padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(18.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                "مصنع التطبيقات بين إيديك",
-                                color = Color.White,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold
+                            Icon(
+                                imageVector = Icons.Default.FolderSpecial,
+                                contentDescription = null,
+                                tint = TextSecondary,
+                                modifier = Modifier.size(26.dp)
                             )
+                            Spacer(Modifier.width(12.dp))
                             Text(
-                                "أنشئ تطبيقات أندرويد وألعابًا بمساعدة الذكاء الاصطناعي والتصميم المرئي.",
-                                color = Muted,
-                                lineHeight = 22.sp
+                                text = "لا توجد مشروعات محفوظة بعد. اضغط على «ابدأ مشروعك الأول» للإنشاء.",
+                                color = TextSecondary,
+                                fontSize = 13.sp,
+                                lineHeight = 20.sp
                             )
-                            Button(
-                                onClick = { showCreate = true },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Purple
-                                )
+                        }
+                    }
+                }
+            } else {
+                items(projects, key = { it.id }) { project ->
+                    Surface(
+                        color = SurfaceCard,
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, BorderSubtle),
+                        modifier = Modifier.clickable { onOpenProject(project) }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(PrimaryViolet.copy(alpha = 0.15f)),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Default.Add, null)
-                                Spacer(Modifier.width(8.dp))
-                                Text("ابدأ مشروعك الأول")
+                                Icon(
+                                    imageVector = Icons.Default.FolderSpecial,
+                                    contentDescription = null,
+                                    tint = PrimaryViolet,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = project.name,
+                                    color = TextPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = project.category,
+                                    color = AccentCyan,
+                                    fontSize = 12.sp
+                                )
+                            }
+                            IconButton(onClick = { onDeleteProject(project) }) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteOutline,
+                                    contentDescription = "حذف المشروع",
+                                    tint = TextSecondary
+                                )
                             }
                         }
                     }
                 }
+            }
 
-                item {
-                    Text(
-                        "أدوات الاستوديو",
-                        color = Color.White,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+            item {
+                Text(
+                    text = "أدوات الاستوديو",
+                    color = TextPrimary,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
 
-                item {
-                    ToolCard(
-                        Icons.Default.Palette,
-                        "المصمم المرئي",
-                        "صمّم الشاشات بالسحب والإفلات"
-                    )
-                }
+            item {
+                StudioFeatureCard(
+                    icon = Icons.Default.Palette,
+                    accent = PrimaryViolet,
+                    title = "المصمم المرئي",
+                    subtitle = "صمّم واجهات التطبيق بالسحب والإفلات",
+                    badge = "متاح"
+                )
+            }
 
-                item {
-                    ToolCard(
-                        Icons.Default.Code,
-                        "محرر الأكواد",
-                        "تحكم في ملفات مشروعك البرمجية"
-                    )
-                }
+            item {
+                StudioFeatureCard(
+                    icon = Icons.Default.Code,
+                    accent = AccentCyan,
+                    title = "محرر الأكواد الذكي",
+                    subtitle = "تحكم في ملفات Kotlin و XML بمساعدة AI",
+                    badge = "متاح"
+                )
+            }
 
-                item {
-                    ToolCard(
-                        Icons.Default.Gamepad,
-                        "استوديو الألعاب",
-                        "ابدأ في بناء ألعاب 2D و3D"
-                    )
-                }
-
-                item {
-                    Surface(
-                        color = Panel,
-                        shape = RoundedCornerShape(18.dp)
-                    ) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text(
-                                "مشروعاتي",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                "لا توجد مشروعات بعد. أنشئ مشروعك الأول للبدء.",
-                                color = Muted
-                            )
-                        }
-                    }
-                }
+            item {
+                StudioFeatureCard(
+                    icon = Icons.Default.Gamepad,
+                    accent = Color(0xFFF59E0B),
+                    title = "استوديو الألعاب",
+                    subtitle = "بناء ألعاب 2D و 3D تفاعلية",
+                    badge = "قريبًا"
+                )
             }
         }
+    }
 
-        if (showCreate) {
-            AlertDialog(
-                onDismissRequest = { showCreate = false },
-                title = { Text("إنشاء مشروع جديد") },
-                text = {
+    if (showCreateDialog) {
+        AlertDialog(
+            onDismissRequest = { showCreateDialog = false },
+            containerColor = SurfaceElevated,
+            titleContentColor = TextPrimary,
+            title = {
+                Text(
+                    text = "إنشاء مشروع جديد",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     OutlinedTextField(
                         value = projectName,
                         onValueChange = { projectName = it },
-                        label = { Text("اسم المشروع") },
-                        singleLine = true
+                        label = { Text("اسم المشروع (مثال: متجري)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
                     )
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            showCreate = false
-                            projectName = ""
-                        }
-                    ) {
-                        Text("حسنًا")
+                    Text(
+                        text = "نوع المشروع:",
+                        color = TextSecondary,
+                        fontSize = 13.sp
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = selectedCategory == "تطبيق Android",
+                            onClick = { selectedCategory = "تطبيق Android" },
+                            label = { Text("تطبيق Android") }
+                        )
+                        FilterChip(
+                            selected = selectedCategory == "لعبة 2D/3D",
+                            onClick = { selectedCategory = "لعبة 2D/3D" },
+                            label = { Text("لعبة 2D/3D") }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = projectName.isNotBlank(),
+                    onClick = {
+                        onCreateProject(projectName, selectedCategory)
+                        showCreateDialog = false
+                        projectName = ""
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryViolet)
+                ) {
+                    Text("إنشاء وفتح", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCreateDialog = false }) {
+                    Text("إلغاء", color = TextSecondary)
+                }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProjectWorkspaceScreen(
+    project: FactoryProject,
+    onBack: () -> Unit
+) {
+    Scaffold(
+        containerColor = BgDeep,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = SurfaceCard,
+                    titleContentColor = TextPrimary
+                ),
+                title = {
+                    Column {
+                        Text(
+                            text = project.name,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = project.category,
+                            fontSize = 12.sp,
+                            color = AccentCyan
+                        )
                     }
                 },
-                dismissButton = {
-                    TextButton(onClick = { showCreate = false }) {
-                        Text("إلغاء")
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = "العودة للرئيسية",
+                            tint = TextPrimary
+                        )
                     }
                 }
             )
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            item {
+                Surface(
+                    color = SurfaceCard,
+                    shape = RoundedCornerShape(20.dp),
+                    border = BorderStroke(1.dp, BorderSubtle)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "مساحة العمل جاهزة",
+                            color = TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp
+                        )
+                        Text(
+                            text = "أنت الآن داخل بيئة تطوير «${project.name}». اختر الأداة التي تريد البدء بها:",
+                            color = TextSecondary,
+                            fontSize = 13.sp,
+                            lineHeight = 20.sp
+                        )
+                    }
+                }
+            }
+
+            item {
+                StudioFeatureCard(
+                    icon = Icons.Default.AutoAwesome,
+                    accent = PrimaryViolet,
+                    title = "المساعد الذكي (AI Builder)",
+                    subtitle = "اكتب وصف التطبيق ليقوم الذكاء الاصطناعي ببنائه",
+                    badge = "المرحلة القادمة"
+                )
+            }
+
+            item {
+                StudioFeatureCard(
+                    icon = Icons.Default.Palette,
+                    accent = AccentCyan,
+                    title = "المصمم المرئي (Drag & Drop)",
+                    subtitle = "ترتيب العناصر والأزرار والشاشات بصرياً",
+                    badge = "جاهز"
+                )
+            }
+
+            item {
+                StudioFeatureCard(
+                    icon = Icons.Default.Code,
+                    accent = Color(0xFF10B981),
+                    title = "محرر الأكواد (Kotlin / XML)",
+                    subtitle = "استعراض وتعديل ملفات المشروع البرمجية",
+                    badge = "جاهز"
+                )
+            }
+
+            item {
+                StudioFeatureCard(
+                    icon = Icons.Default.Build,
+                    accent = Color(0xFFF59E0B),
+                    title = "البناء السحابي (APK / AAB)",
+                    subtitle = "تصدير حزمة تثبيت أندرويد مباشرة",
+                    badge = "جاهز"
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun ToolCard(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun StudioFeatureCard(
+    icon: ImageVector,
+    accent: Color,
     title: String,
-    subtitle: String
+    subtitle: String,
+    badge: String
 ) {
     Surface(
-        color = Panel,
-        shape = RoundedCornerShape(16.dp)
+        color = SurfaceCard,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, BorderSubtle)
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, null, tint = Purple, modifier = Modifier.size(28.dp))
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
-                Text(subtitle, color = Muted, fontSize = 12.sp)
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(accent.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(24.dp)
+                )
             }
-            Text("قريبًا", color = Purple, fontSize = 11.sp)
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = subtitle,
+                    color = TextSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Surface(
+                color = accent.copy(alpha = 0.14f),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    text = badge,
+                    color = accent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                )
+            }
         }
     }
 }
-
