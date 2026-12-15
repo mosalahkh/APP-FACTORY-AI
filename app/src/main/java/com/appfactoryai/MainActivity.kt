@@ -17,8 +17,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FolderSpecial
 import androidx.compose.material.icons.filled.Gamepad
 import androidx.compose.material.icons.filled.Palette
@@ -32,6 +34,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -43,17 +47,51 @@ import org.json.JSONObject
 private val BgDeep = Color(0xFF0B0D14)
 private val SurfaceCard = Color(0xFF151823)
 private val SurfaceElevated = Color(0xFF1E2232)
+private val CodeEditorBg = Color(0xFF080A10)
 private val BorderSubtle = Color(0xFF2A2F45)
 private val PrimaryViolet = Color(0xFF8B6CFF)
 private val AccentCyan = Color(0xFF38BDF8)
+private val SuccessGreen = Color(0xFF10B981)
 private val TextPrimary = Color(0xFFF8FAFC)
 private val TextSecondary = Color(0xFF94A3B8)
 
 data class FactoryProject(
     val id: Long,
     val name: String,
-    val category: String
+    val category: String,
+    val mainCode: String,
+    val manifestCode: String
 )
+
+private fun defaultKotlinCode(appName: String): String = """
+package com.generated.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.material3.Text
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            Text("مرحباً بك في تطبيق: $appName")
+        }
+    }
+}
+""".trimIndent()
+
+private fun defaultManifestCode(appName: String): String = """
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application
+        android:label="$appName"
+        android:supportsRtl="true">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true" />
+    </application>
+</manifest>
+""".trimIndent()
 
 private object ProjectStorage {
     private const val PREFS_NAME = "app_factory_storage"
@@ -67,11 +105,14 @@ private object ProjectStorage {
             val result = mutableListOf<FactoryProject>()
             for (i in 0 until array.length()) {
                 val obj = array.getJSONObject(i)
+                val name = obj.getString("name")
                 result.add(
                     FactoryProject(
                         id = obj.getLong("id"),
-                        name = obj.getString("name"),
-                        category = obj.getString("category")
+                        name = name,
+                        category = obj.getString("category"),
+                        mainCode = obj.optString("mainCode", "").ifEmpty { defaultKotlinCode(name) },
+                        manifestCode = obj.optString("manifestCode", "").ifEmpty { defaultManifestCode(name) }
                     )
                 )
             }
@@ -88,6 +129,8 @@ private object ProjectStorage {
             obj.put("id", p.id)
             obj.put("name", p.name)
             obj.put("category", p.category)
+            obj.put("mainCode", p.mainCode)
+            obj.put("manifestCode", p.manifestCode)
             array.put(obj)
         }
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -112,7 +155,10 @@ fun AppFactoryRoot() {
             addAll(ProjectStorage.load(context))
         }
     }
-    var activeProject by remember { mutableStateOf<FactoryProject?>(null) }
+    var activeProjectId by remember { mutableStateOf<Long?>(null) }
+    var activeTool by remember { mutableStateOf("workspace") }
+
+    val activeProject = projects.find { it.id == activeProjectId }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         MaterialTheme(
@@ -126,26 +172,51 @@ fun AppFactoryRoot() {
                 onSurface = TextPrimary
             )
         ) {
-            val current = activeProject
-            if (current != null) {
+            if (activeProject != null && activeTool == "code_editor") {
+                CodeEditorScreen(
+                    project = activeProject,
+                    onBack = { activeTool = "workspace" },
+                    onSaveCode = { updatedKotlin, updatedManifest ->
+                        val index = projects.indexOfFirst { it.id == activeProject.id }
+                        if (index != -1) {
+                            projects[index] = activeProject.copy(
+                                mainCode = updatedKotlin,
+                                manifestCode = updatedManifest
+                            )
+                            ProjectStorage.save(context, projects)
+                        }
+                    }
+                )
+            } else if (activeProject != null) {
                 ProjectWorkspaceScreen(
-                    project = current,
-                    onBack = { activeProject = null }
+                    project = activeProject,
+                    onBack = {
+                        activeProjectId = null
+                        activeTool = "workspace"
+                    },
+                    onOpenCodeEditor = { activeTool = "code_editor" }
                 )
             } else {
                 AppFactoryHomeScreen(
                     projects = projects,
                     onCreateProject = { name, category ->
+                        val cleanName = name.trim()
                         val created = FactoryProject(
                             id = System.currentTimeMillis(),
-                            name = name.trim(),
-                            category = category
+                            name = cleanName,
+                            category = category,
+                            mainCode = defaultKotlinCode(cleanName),
+                            manifestCode = defaultManifestCode(cleanName)
                         )
                         projects.add(0, created)
                         ProjectStorage.save(context, projects)
-                        activeProject = created
+                        activeProjectId = created.id
+                        activeTool = "workspace"
                     },
-                    onOpenProject = { activeProject = it },
+                    onOpenProject = {
+                        activeProjectId = it.id
+                        activeTool = "workspace"
+                    },
                     onDeleteProject = {
                         projects.remove(it)
                         ProjectStorage.save(context, projects)
@@ -215,7 +286,7 @@ fun AppFactoryHomeScreen(
                     border = BorderStroke(1.dp, BorderSubtle)
                 ) {
                     Text(
-                        text = "v0.3",
+                        text = "v0.4",
                         color = AccentCyan,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -418,21 +489,23 @@ fun AppFactoryHomeScreen(
 
             item {
                 StudioFeatureCard(
-                    icon = Icons.Default.Palette,
-                    accent = PrimaryViolet,
-                    title = "المصمم المرئي",
-                    subtitle = "صمّم واجهات التطبيق بالسحب والإفلات",
-                    badge = "متاح"
+                    icon = Icons.Default.Code,
+                    accent = SuccessGreen,
+                    title = "محرر الأكواد الذكي",
+                    subtitle = "تحكم في ملفات Kotlin و XML داخل مشروعاتك",
+                    badge = "مفعّل",
+                    onClick = null
                 )
             }
 
             item {
                 StudioFeatureCard(
-                    icon = Icons.Default.Code,
-                    accent = AccentCyan,
-                    title = "محرر الأكواد الذكي",
-                    subtitle = "تحكم في ملفات Kotlin و XML بمساعدة AI",
-                    badge = "متاح"
+                    icon = Icons.Default.Palette,
+                    accent = PrimaryViolet,
+                    title = "المصمم المرئي",
+                    subtitle = "صمّم واجهات التطبيق بالسحب والإفلات",
+                    badge = "قريبًا",
+                    onClick = null
                 )
             }
 
@@ -442,7 +515,8 @@ fun AppFactoryHomeScreen(
                     accent = Color(0xFFF59E0B),
                     title = "استوديو الألعاب",
                     subtitle = "بناء ألعاب 2D و 3D تفاعلية",
-                    badge = "قريبًا"
+                    badge = "قريبًا",
+                    onClick = null
                 )
             }
         }
@@ -515,7 +589,8 @@ fun AppFactoryHomeScreen(
 @Composable
 fun ProjectWorkspaceScreen(
     project: FactoryProject,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenCodeEditor: () -> Unit
 ) {
     Scaffold(
         containerColor = BgDeep,
@@ -577,7 +652,7 @@ fun ProjectWorkspaceScreen(
                             fontSize = 17.sp
                         )
                         Text(
-                            text = "أنت الآن داخل بيئة تطوير «${project.name}». اختر الأداة التي تريد البدء بها:",
+                            text = "اضغط على «محرر الأكواد» بالأسفل لاستعراض وتعديل ملفات مشروع «${project.name}»:",
                             color = TextSecondary,
                             fontSize = 13.sp,
                             lineHeight = 20.sp
@@ -588,11 +663,23 @@ fun ProjectWorkspaceScreen(
 
             item {
                 StudioFeatureCard(
+                    icon = Icons.Default.Code,
+                    accent = SuccessGreen,
+                    title = "محرر الأكواد (Kotlin / XML)",
+                    subtitle = "اضغط هنا لفتح وتعديل ملفات المشروع البرمجية",
+                    badge = "افتح الآن",
+                    onClick = onOpenCodeEditor
+                )
+            }
+
+            item {
+                StudioFeatureCard(
                     icon = Icons.Default.AutoAwesome,
                     accent = PrimaryViolet,
                     title = "المساعد الذكي (AI Builder)",
                     subtitle = "اكتب وصف التطبيق ليقوم الذكاء الاصطناعي ببنائه",
-                    badge = "المرحلة القادمة"
+                    badge = "المرحلة 3",
+                    onClick = null
                 )
             }
 
@@ -602,17 +689,8 @@ fun ProjectWorkspaceScreen(
                     accent = AccentCyan,
                     title = "المصمم المرئي (Drag & Drop)",
                     subtitle = "ترتيب العناصر والأزرار والشاشات بصرياً",
-                    badge = "جاهز"
-                )
-            }
-
-            item {
-                StudioFeatureCard(
-                    icon = Icons.Default.Code,
-                    accent = Color(0xFF10B981),
-                    title = "محرر الأكواد (Kotlin / XML)",
-                    subtitle = "استعراض وتعديل ملفات المشروع البرمجية",
-                    badge = "جاهز"
+                    badge = "قريبًا",
+                    onClick = null
                 )
             }
 
@@ -622,7 +700,167 @@ fun ProjectWorkspaceScreen(
                     accent = Color(0xFFF59E0B),
                     title = "البناء السحابي (APK / AAB)",
                     subtitle = "تصدير حزمة تثبيت أندرويد مباشرة",
-                    badge = "جاهز"
+                    badge = "قريبًا",
+                    onClick = null
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CodeEditorScreen(
+    project: FactoryProject,
+    onBack: () -> Unit,
+    onSaveCode: (String, String) -> Unit
+) {
+    var selectedFile by remember { mutableStateOf("MainActivity.kt") }
+    var kotlinText by remember(project.id) { mutableStateOf(project.mainCode) }
+    var manifestText by remember(project.id) { mutableStateOf(project.manifestCode) }
+    var savedMessage by remember { mutableStateOf(false) }
+
+    Scaffold(
+        containerColor = BgDeep,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = SurfaceCard,
+                    titleContentColor = TextPrimary
+                ),
+                title = {
+                    Column {
+                        Text(
+                            text = "محرر الأكواد",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = project.name,
+                            fontSize = 12.sp,
+                            color = AccentCyan
+                        )
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = "رجوع",
+                            tint = TextPrimary
+                        )
+                    }
+                },
+                actions = {
+                    Button(
+                        onClick = {
+                            onSaveCode(kotlinText, manifestText)
+                            savedMessage = true
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(end = 10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("حفظ", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (savedMessage) {
+                Surface(
+                    color = SuccessGreen.copy(alpha = 0.16f),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, SuccessGreen.copy(alpha = 0.5f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "تم حفظ تعديلات الكود في ذاكرة الهاتف بنجاح",
+                            color = SuccessGreen,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        TextButton(onClick = { savedMessage = false }) {
+                            Text("إخفاء", color = TextSecondary, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FilterChip(
+                    selected = selectedFile == "MainActivity.kt",
+                    onClick = { selectedFile = "MainActivity.kt" },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Description,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = { Text("MainActivity.kt", fontSize = 12.sp) }
+                )
+                FilterChip(
+                    selected = selectedFile == "AndroidManifest.xml",
+                    onClick = { selectedFile = "AndroidManifest.xml" },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Description,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = { Text("AndroidManifest.xml", fontSize = 12.sp) }
+                )
+            }
+
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                OutlinedTextField(
+                    value = if (selectedFile == "MainActivity.kt") kotlinText else manifestText,
+                    onValueChange = { newValue ->
+                        savedMessage = false
+                        if (selectedFile == "MainActivity.kt") {
+                            kotlinText = newValue
+                        } else {
+                            manifestText = newValue
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    textStyle = TextStyle(
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 13.sp,
+                        lineHeight = 20.sp,
+                        color = TextPrimary
+                    ),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = CodeEditorBg,
+                        unfocusedContainerColor = CodeEditorBg,
+                        focusedBorderColor = PrimaryViolet,
+                        unfocusedBorderColor = BorderSubtle
+                    )
                 )
             }
         }
@@ -635,12 +873,14 @@ private fun StudioFeatureCard(
     accent: Color,
     title: String,
     subtitle: String,
-    badge: String
+    badge: String,
+    onClick: (() -> Unit)?
 ) {
     Surface(
         color = SurfaceCard,
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, BorderSubtle)
+        border = BorderStroke(1.dp, BorderSubtle),
+        modifier = if (onClick != null) Modifier.clickable { onClick() } else Modifier
     ) {
         Row(
             modifier = Modifier
