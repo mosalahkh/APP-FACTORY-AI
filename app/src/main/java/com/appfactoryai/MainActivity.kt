@@ -1,5 +1,6 @@
 package com.appfactoryai
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -29,12 +30,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.json.JSONArray
+import org.json.JSONObject
 
 private val BgDeep = Color(0xFF0B0D14)
 private val SurfaceCard = Color(0xFF151823)
@@ -51,6 +55,48 @@ data class FactoryProject(
     val category: String
 )
 
+private object ProjectStorage {
+    private const val PREFS_NAME = "app_factory_storage"
+    private const val KEY_PROJECTS = "saved_projects_v1"
+
+    fun load(context: Context): List<FactoryProject> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_PROJECTS, null) ?: return emptyList()
+        return try {
+            val array = JSONArray(raw)
+            val result = mutableListOf<FactoryProject>()
+            for (i in 0 until array.length()) {
+                val obj = array.getJSONObject(i)
+                result.add(
+                    FactoryProject(
+                        id = obj.getLong("id"),
+                        name = obj.getString("name"),
+                        category = obj.getString("category")
+                    )
+                )
+            }
+            result
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun save(context: Context, projects: List<FactoryProject>) {
+        val array = JSONArray()
+        for (p in projects) {
+            val obj = JSONObject()
+            obj.put("id", p.id)
+            obj.put("name", p.name)
+            obj.put("category", p.category)
+            array.put(obj)
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_PROJECTS, array.toString())
+            .apply()
+    }
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,7 +106,12 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AppFactoryRoot() {
-    val projects = remember { mutableStateListOf<FactoryProject>() }
+    val context = LocalContext.current
+    val projects = remember {
+        mutableStateListOf<FactoryProject>().apply {
+            addAll(ProjectStorage.load(context))
+        }
+    }
     var activeProject by remember { mutableStateOf<FactoryProject?>(null) }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -91,10 +142,14 @@ fun AppFactoryRoot() {
                             category = category
                         )
                         projects.add(0, created)
+                        ProjectStorage.save(context, projects)
                         activeProject = created
                     },
                     onOpenProject = { activeProject = it },
-                    onDeleteProject = { projects.remove(it) }
+                    onDeleteProject = {
+                        projects.remove(it)
+                        ProjectStorage.save(context, projects)
+                    }
                 )
             }
         }
@@ -160,7 +215,7 @@ fun AppFactoryHomeScreen(
                     border = BorderStroke(1.dp, BorderSubtle)
                 ) {
                     Text(
-                        text = "v0.2",
+                        text = "v0.3",
                         color = AccentCyan,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -211,6 +266,7 @@ fun AppFactoryHomeScreen(
                                 )
                             )
                             .padding(22.dp),
+                        horizontalAlignment = Alignment.Start,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
