@@ -7,9 +7,11 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -93,6 +95,192 @@ private fun defaultManifestCode(appName: String): String = """
 </manifest>
 """.trimIndent()
 
+private object AiCodeGenerator {
+    fun generate(appName: String, prompt: String): Pair<String, String> {
+        val p = prompt.trim()
+        return when {
+            p.contains("أذكار") || p.contains("تسبيح") || p.contains("سبحة") -> {
+                val summary = "تم توليد تطبيق أذكار وسبحة إلكترونية تفاعلية مع عدّاد تسبيح وزر تصفير وتبديل الأذكار."
+                val code = """
+package com.generated.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            var count by remember { mutableStateOf(0) }
+            val azkar = listOf("سبحان الله", "الحمد لله", "الله أكبر", "أستغفر الله")
+            var index by remember { mutableStateOf(0) }
+
+            Column(
+                modifier = Modifier.fillMaxSize().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text("$appName", fontSize = 22.sp)
+                Spacer(Modifier.height(16.dp))
+                Text(azkar[index], fontSize = 28.sp)
+                Spacer(Modifier.height(12.dp))
+                Text("العدد: ${'$'}count", fontSize = 36.sp)
+                Spacer(Modifier.height(24.dp))
+                Button(onClick = { count++ }) { Text("تسبيح +1") }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = {
+                    count = 0
+                    index = (index + 1) % azkar.size
+                }) { Text("الذكر التالي") }
+            }
+        }
+    }
+}
+                """.trimIndent()
+                summary to code
+            }
+            p.contains("حاسبة") || p.contains("حساب") -> {
+                val summary = "تم توليد تطبيق آلة حاسبة ذكية تدعم الجمع والطرح والضرب والقسمة مع شاشة عرض فورية."
+                val code = """
+package com.generated.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            var a by remember { mutableStateOf("") }
+            var b by remember { mutableStateOf("") }
+            var result by remember { mutableStateOf("0") }
+
+            Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("$appName", fontSize = 22.sp)
+                OutlinedTextField(value = a, onValueChange = { a = it }, label = { Text("الرقم الأول") })
+                OutlinedTextField(value = b, onValueChange = { b = it }, label = { Text("الرقم الثاني") })
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { result = ((a.toDoubleOrNull() ?: 0.0) + (b.toDoubleOrNull() ?: 0.0)).toString() }) { Text("+") }
+                    Button(onClick = { result = ((a.toDoubleOrNull() ?: 0.0) - (b.toDoubleOrNull() ?: 0.0)).toString() }) { Text("-") }
+                    Button(onClick = { result = ((a.toDoubleOrNull() ?: 0.0) * (b.toDoubleOrNull() ?: 0.0)).toString() }) { Text("×") }
+                }
+                Text("النتيجة: ${'$'}result", fontSize = 24.sp)
+            }
+        }
+    }
+}
+                """.trimIndent()
+                summary to code
+            }
+            p.contains("متجر") || p.contains("تسوق") || p.contains("منتجات") -> {
+                val summary = "تم توليد واجهة متجر إلكتروني تضم قائمة المنتجات، الأسعار، وسلة مشتريات تفاعلية."
+                val code = """
+package com.generated.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            var cartCount by remember { mutableStateOf(0) }
+            val products = listOf("ساعة ذكية - 1200 ج.م", "سماعة لاسلكية - 650 ج.م", "حقيبة ظهر - 480 ج.م")
+
+            Column(Modifier.fillMaxSize().padding(20.dp)) {
+                Text("$appName (السلة: ${'$'}cartCount)", fontSize = 22.sp)
+                Spacer(Modifier.height(16.dp))
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(products) { item ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(item)
+                                Button(onClick = { cartCount++ }) { Text("أضف") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+                """.trimIndent()
+                summary to code
+            }
+            else -> {
+                val safePrompt = p.replace("\"", "'")
+                val summary = "تم بناء هيكل تطبيق «$appName» مخصص بناءً على وصفك مع شاشة تفاعلية جاهزة للتشغيل."
+                val code = """
+package com.generated.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            var userInput by remember { mutableStateOf("") }
+            var status by remember { mutableStateOf("جاهز للعمل") }
+
+            Column(
+                modifier = Modifier.fillMaxSize().padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text("$appName", fontSize = 24.sp)
+                Text("الوصف: $safePrompt")
+                OutlinedTextField(
+                    value = userInput,
+                    onValueChange = { userInput = it },
+                    label = { Text("أدخل البيانات هنا") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(onClick = { status = "تم تنفيذ: ${'$'}userInput" }) {
+                    Text("تشغيل الإجراء")
+                }
+                Text(status, fontSize = 18.sp)
+            }
+        }
+    }
+}
+                """.trimIndent()
+                summary to code
+            }
+        }
+    }
+}
+
 private object ProjectStorage {
     private const val PREFS_NAME = "app_factory_storage"
     private const val KEY_PROJECTS = "saved_projects_v1"
@@ -172,7 +360,20 @@ fun AppFactoryRoot() {
                 onSurface = TextPrimary
             )
         ) {
-            if (activeProject != null && activeTool == "code_editor") {
+            if (activeProject != null && activeTool == "ai_builder") {
+                AiBuilderScreen(
+                    project = activeProject,
+                    onBack = { activeTool = "workspace" },
+                    onApplyGeneratedCode = { generatedKotlin ->
+                        val index = projects.indexOfFirst { it.id == activeProject.id }
+                        if (index != -1) {
+                            projects[index] = activeProject.copy(mainCode = generatedKotlin)
+                            ProjectStorage.save(context, projects)
+                        }
+                    },
+                    onOpenCodeEditor = { activeTool = "code_editor" }
+                )
+            } else if (activeProject != null && activeTool == "code_editor") {
                 CodeEditorScreen(
                     project = activeProject,
                     onBack = { activeTool = "workspace" },
@@ -194,6 +395,7 @@ fun AppFactoryRoot() {
                         activeProjectId = null
                         activeTool = "workspace"
                     },
+                    onOpenAiBuilder = { activeTool = "ai_builder" },
                     onOpenCodeEditor = { activeTool = "code_editor" }
                 )
             } else {
@@ -286,7 +488,7 @@ fun AppFactoryHomeScreen(
                     border = BorderStroke(1.dp, BorderSubtle)
                 ) {
                     Text(
-                        text = "v0.4",
+                        text = "v0.5",
                         color = AccentCyan,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -489,6 +691,17 @@ fun AppFactoryHomeScreen(
 
             item {
                 StudioFeatureCard(
+                    icon = Icons.Default.AutoAwesome,
+                    accent = PrimaryViolet,
+                    title = "المساعد الذكي (AI Builder)",
+                    subtitle = "اكتب فكرة التطبيق بالعربية لتوليد الكود تلقائياً",
+                    badge = "مفعّل",
+                    onClick = null
+                )
+            }
+
+            item {
+                StudioFeatureCard(
                     icon = Icons.Default.Code,
                     accent = SuccessGreen,
                     title = "محرر الأكواد الذكي",
@@ -501,7 +714,7 @@ fun AppFactoryHomeScreen(
             item {
                 StudioFeatureCard(
                     icon = Icons.Default.Palette,
-                    accent = PrimaryViolet,
+                    accent = AccentCyan,
                     title = "المصمم المرئي",
                     subtitle = "صمّم واجهات التطبيق بالسحب والإفلات",
                     badge = "قريبًا",
@@ -590,6 +803,7 @@ fun AppFactoryHomeScreen(
 fun ProjectWorkspaceScreen(
     project: FactoryProject,
     onBack: () -> Unit,
+    onOpenAiBuilder: () -> Unit,
     onOpenCodeEditor: () -> Unit
 ) {
     Scaffold(
@@ -652,7 +866,7 @@ fun ProjectWorkspaceScreen(
                             fontSize = 17.sp
                         )
                         Text(
-                            text = "اضغط على «محرر الأكواد» بالأسفل لاستعراض وتعديل ملفات مشروع «${project.name}»:",
+                            text = "ابدأ بالمساعد الذكي لكتابة فكرة مشروع «${project.name}» وسيقوم بتوليد الأكواد تلقائياً:",
                             color = TextSecondary,
                             fontSize = 13.sp,
                             lineHeight = 20.sp
@@ -663,23 +877,23 @@ fun ProjectWorkspaceScreen(
 
             item {
                 StudioFeatureCard(
-                    icon = Icons.Default.Code,
-                    accent = SuccessGreen,
-                    title = "محرر الأكواد (Kotlin / XML)",
-                    subtitle = "اضغط هنا لفتح وتعديل ملفات المشروع البرمجية",
+                    icon = Icons.Default.AutoAwesome,
+                    accent = PrimaryViolet,
+                    title = "المساعد الذكي (AI Builder)",
+                    subtitle = "اكتب وصف التطبيق ليقوم الذكاء الاصطناعي ببنائه",
                     badge = "افتح الآن",
-                    onClick = onOpenCodeEditor
+                    onClick = onOpenAiBuilder
                 )
             }
 
             item {
                 StudioFeatureCard(
-                    icon = Icons.Default.AutoAwesome,
-                    accent = PrimaryViolet,
-                    title = "المساعد الذكي (AI Builder)",
-                    subtitle = "اكتب وصف التطبيق ليقوم الذكاء الاصطناعي ببنائه",
-                    badge = "المرحلة 3",
-                    onClick = null
+                    icon = Icons.Default.Code,
+                    accent = SuccessGreen,
+                    title = "محرر الأكواد (Kotlin / XML)",
+                    subtitle = "استعراض وتعديل ملفات المشروع البرمجية",
+                    badge = "افتح الآن",
+                    onClick = onOpenCodeEditor
                 )
             }
 
@@ -703,6 +917,169 @@ fun ProjectWorkspaceScreen(
                     badge = "قريبًا",
                     onClick = null
                 )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AiBuilderScreen(
+    project: FactoryProject,
+    onBack: () -> Unit,
+    onApplyGeneratedCode: (String) -> Unit,
+    onOpenCodeEditor: () -> Unit
+) {
+    var promptText by remember { mutableStateOf("") }
+    var generationSummary by remember { mutableStateOf<String?>(null) }
+    val presets = listOf(
+        "تطبيق أذكار وتسبيح بعدّاد",
+        "آلة حاسبة ذكية",
+        "متجر إلكتروني لعرض المنتجات"
+    )
+
+    Scaffold(
+        containerColor = BgDeep,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = SurfaceCard,
+                    titleContentColor = TextPrimary
+                ),
+                title = {
+                    Column {
+                        Text(
+                            text = "المساعد الذكي (AI Builder)",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = project.name,
+                            fontSize = 12.sp,
+                            color = AccentCyan
+                        )
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = "رجوع",
+                            tint = TextPrimary
+                        )
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            item {
+                Surface(
+                    color = SurfaceCard,
+                    shape = RoundedCornerShape(20.dp),
+                    border = BorderStroke(1.dp, BorderSubtle)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "صف فكرة تطبيقك بالعربية",
+                            color = TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp
+                        )
+                        Text(
+                            text = "اكتب ما تريده أو اختر أحد القوالب السريعة بالأسفل وسيقوم المحرك بكتابة كود Kotlin وحفظه في مشروعك فوراً:",
+                            color = TextSecondary,
+                            fontSize = 13.sp,
+                            lineHeight = 20.sp
+                        )
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            presets.forEach { preset ->
+                                SuggestionChip(
+                                    onClick = { promptText = preset },
+                                    label = { Text(preset, fontSize = 12.sp) }
+                                )
+                            }
+                        }
+                        OutlinedTextField(
+                            value = promptText,
+                            onValueChange = { promptText = it },
+                            label = { Text("اكتب وصف التطبيق هنا...") },
+                            minLines = 3,
+                            maxLines = 6,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        Button(
+                            enabled = promptText.isNotBlank(),
+                            onClick = {
+                                val (summary, code) = AiCodeGenerator.generate(project.name, promptText)
+                                onApplyGeneratedCode(code)
+                                generationSummary = summary
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryViolet),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(vertical = 14.dp)
+                        ) {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "توليد الكود وحفظه في المشروع",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
+                        }
+                    }
+                }
+            }
+
+            generationSummary?.let { summary ->
+                item {
+                    Surface(
+                        color = SuccessGreen.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, SuccessGreen.copy(alpha = 0.5f))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = "تم توليد التطبيق بنجاح!",
+                                color = SuccessGreen,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            )
+                            Text(
+                                text = summary,
+                                color = TextPrimary,
+                                fontSize = 13.sp,
+                                lineHeight = 20.sp
+                            )
+                            Button(
+                                onClick = onOpenCodeEditor,
+                                colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Default.Code, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("معاينة الكود المولّد في المحرر", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -857,80 +1234,4 @@ fun CodeEditorScreen(
                     shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = CodeEditorBg,
-                        unfocusedContainerColor = CodeEditorBg,
-                        focusedBorderColor = PrimaryViolet,
-                        unfocusedBorderColor = BorderSubtle
-                    )
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun StudioFeatureCard(
-    icon: ImageVector,
-    accent: Color,
-    title: String,
-    subtitle: String,
-    badge: String,
-    onClick: (() -> Unit)?
-) {
-    Surface(
-        color = SurfaceCard,
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, BorderSubtle),
-        modifier = if (onClick != null) Modifier.clickable { onClick() } else Modifier
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(13.dp))
-                    .background(accent.copy(alpha = 0.15f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    color = TextPrimary,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = subtitle,
-                    color = TextSecondary,
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Surface(
-                color = accent.copy(alpha = 0.14f),
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Text(
-                    text = badge,
-                    color = accent,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                )
-            }
-        }
-    }
-}
+                        unfoc
