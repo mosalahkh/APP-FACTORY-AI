@@ -21,12 +21,18 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Set up deterministic debug keystore
+      - name: Restore or create persistent debug keystore
+        id: cache-keystore
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: app-factory-ai-permanent-debug-keystore-v1
+
+      - name: Generate debug keystore if not cached
+        if: steps.cache-keystore.outputs.cache-hit != 'true'
         run: |
-          sudo apt-get update && sudo apt-get install -y faketime
           mkdir -p ~/.android
-          rm -f ~/.android/debug.keystore
-          faketime -f "2026-01-01 00:00:00" keytool -genkeypair \
+          keytool -genkeypair \
             -keystore ~/.android/debug.keystore \
             -storepass android \
             -alias androiddebugkey \
