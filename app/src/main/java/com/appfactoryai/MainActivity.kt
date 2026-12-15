@@ -45,6 +45,7 @@ private val BorderSubtle = Color(0xFF2A2F45)
 private val PrimaryViolet = Color(0xFF8B6CFF)
 private val AccentCyan = Color(0xFF38BDF8)
 private val SuccessGreen = Color(0xFF10B981)
+private val AmberGold = Color(0xFFF59E0B)
 private val TextPrimary = Color(0xFFF8FAFC)
 private val TextSecondary = Color(0xFF94A3B8)
 
@@ -75,7 +76,12 @@ class MainActivity : ComponentActivity() {
 private fun defaultManifestCode(appName: String): String = """
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:label="$appName" android:supportsRtl="true">
-        <activity android:name=".MainActivity" android:exported="true" />
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>
 """.trimIndent()
@@ -138,6 +144,10 @@ fun AppFactoryRoot() {
             )
         ) {
             when {
+                active != null && tool == "cloud_build" -> CloudBuildScreen(
+                    project = active,
+                    onBack = { tool = "workspace" }
+                )
                 active != null && tool == "live_preview" -> LivePreviewScreen(
                     project = active,
                     onBack = { tool = "workspace" },
@@ -172,7 +182,8 @@ fun AppFactoryRoot() {
                     onBack = { activeId = null; tool = "workspace" },
                     onOpenAiBuilder = { tool = "ai_builder" },
                     onOpenLivePreview = { tool = "live_preview" },
-                    onOpenCodeEditor = { tool = "code_editor" }
+                    onOpenCodeEditor = { tool = "code_editor" },
+                    onOpenCloudBuild = { tool = "cloud_build" }
                 )
                 else -> AppFactoryHomeScreen(
                     projects = projects,
@@ -216,7 +227,7 @@ fun AppFactoryHomeScreen(
                     Text("استوديو بناء التطبيقات والألعاب الذكي", fontSize = 12.sp, color = TextSecondary)
                 }
                 Surface(color = SurfaceElevated, shape = CircleShape, border = BorderStroke(1.dp, BorderSubtle)) {
-                    Text("v0.6", color = AccentCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                    Text("v0.7", color = AccentCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
                 }
             }
         },
@@ -233,7 +244,7 @@ fun AppFactoryHomeScreen(
                 Surface(color = SurfaceCard, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, BorderSubtle)) {
                     Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(PrimaryViolet.copy(0.16f), SurfaceCard))).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("مصنع التطبيقات بين إيديك", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text("حوّل فكرتك إلى تطبيق أندرويد متكامل أو لعبة تفاعلية باستخدام الذكاء الاصطناعي والمعاينة الحية.", color = TextSecondary, fontSize = 14.sp, lineHeight = 22.sp)
+                        Text("حوّل فكرتك إلى تطبيق أندرويد متكامل مع المعاينة الحية والتصدير السحابي إلى APK بضغطة زر.", color = TextSecondary, fontSize = 14.sp, lineHeight = 22.sp)
                         Button(onClick = { showCreate = true }, colors = ButtonDefaults.buttonColors(containerColor = PrimaryViolet), shape = RoundedCornerShape(14.dp)) {
                             Icon(Icons.Default.Add, null, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
                             Text("ابدأ مشروعك الأول", fontWeight = FontWeight.Bold)
@@ -277,7 +288,7 @@ fun AppFactoryHomeScreen(
             item { StudioFeatureCard(Icons.Default.AutoAwesome, PrimaryViolet, "المساعد الذكي (AI Builder)", "اكتب فكرة التطبيق بالعربية لتوليد الكود تلقائياً", "مفعّل", null) }
             item { StudioFeatureCard(Icons.Default.PhoneAndroid, AccentCyan, "المعاينة الحية (Live Preview)", "شغّل وجرّب تطبيقك مباشرة داخل الاستوديو", "مفعّل", null) }
             item { StudioFeatureCard(Icons.Default.Code, SuccessGreen, "محرر الأكواد الذكي", "تحكم في ملفات Kotlin و XML داخل مشروعاتك", "مفعّل", null) }
-            item { StudioFeatureCard(Icons.Default.Build, Color(0xFFF59E0B), "البناء السحابي (APK Export)", "تصدير حزمة تثبيت أندرويد بضغطة زر", "قريبًا", null) }
+            item { StudioFeatureCard(Icons.Default.Build, AmberGold, "البناء السحابي (APK Export)", "تصدير حزمة تثبيت أندرويد بضغطة زر", "مفعّل", null) }
         }
     }
 
@@ -306,7 +317,7 @@ fun AppFactoryHomeScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProjectWorkspaceScreen(project: FactoryProject, onBack: () -> Unit, onOpenAiBuilder: () -> Unit, onOpenLivePreview: () -> Unit, onOpenCodeEditor: () -> Unit) {
+fun ProjectWorkspaceScreen(project: FactoryProject, onBack: () -> Unit, onOpenAiBuilder: () -> Unit, onOpenLivePreview: () -> Unit, onOpenCodeEditor: () -> Unit, onOpenCloudBuild: () -> Unit) {
     Scaffold(
         containerColor = BgDeep,
         topBar = {
@@ -322,14 +333,14 @@ fun ProjectWorkspaceScreen(project: FactoryProject, onBack: () -> Unit, onOpenAi
                 Surface(color = SurfaceCard, shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, BorderSubtle)) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("مساحة العمل جاهزة", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                        Text("ولّد فكرة مشروع «${project.name}» بالذكاء الاصطناعي ثم شغّل المعاينة الحية فوراً:", color = TextSecondary, fontSize = 13.sp)
+                        Text("جميع أدوات التطوير والمعاينة والتصدير السحابي لمشروع «${project.name}» مفعّلة بالكامل:", color = TextSecondary, fontSize = 13.sp)
                     }
                 }
             }
             item { StudioFeatureCard(Icons.Default.AutoAwesome, PrimaryViolet, "المساعد الذكي (AI Builder)", "اكتب وصف التطبيق ليقوم الذكاء الاصطناعي ببنائه", "افتح الآن", onOpenAiBuilder) }
             item { StudioFeatureCard(Icons.Default.PhoneAndroid, AccentCyan, "المعاينة الحية (Live Preview)", "شغّل وجرّب شاشة التطبيق وأزراره مباشرة", "افتح الآن", onOpenLivePreview) }
             item { StudioFeatureCard(Icons.Default.Code, SuccessGreen, "محرر الأكواد (Kotlin / XML)", "استعراض وتعديل ملفات المشروع البرمجية", "افتح الآن", onOpenCodeEditor) }
-            item { StudioFeatureCard(Icons.Default.Build, Color(0xFFF59E0B), "البناء السحابي (APK Export)", "تصدير حزمة تثبيت أندرويد مباشرة", "المرحلة القادمة", null) }
+            item { StudioFeatureCard(Icons.Default.Build, AmberGold, "البناء السحابي (APK Export)", "تصدير حزمة تثبيت أندرويد بضغطة زر", "افتح الآن", onOpenCloudBuild) }
         }
     }
 }
@@ -458,3 +469,4 @@ private fun StudioFeatureCard(icon: ImageVector, accent: Color, title: String, s
         }
     }
 }
+
