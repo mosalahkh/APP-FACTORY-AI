@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -164,7 +165,8 @@ fun AppFactoryRoot() {
                         }
                     },
                     onOpenLivePreview = { tool = "live_preview" },
-                    onOpenCodeEditor = { tool = "code_editor" }
+                    onOpenCodeEditor = { tool = "code_editor" },
+                    onOpenCloudBuild = { tool = "cloud_build" }
                 )
                 active != null && tool == "code_editor" -> CodeEditorScreen(
                     project = active,
@@ -227,7 +229,7 @@ fun AppFactoryHomeScreen(
                     Text("استوديو بناء التطبيقات والألعاب الذكي", fontSize = 12.sp, color = TextSecondary)
                 }
                 Surface(color = SurfaceElevated, shape = CircleShape, border = BorderStroke(1.dp, BorderSubtle)) {
-                    Text("v0.7", color = AccentCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                    Text("v0.8", color = AccentCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
                 }
             }
         },
@@ -244,7 +246,7 @@ fun AppFactoryHomeScreen(
                 Surface(color = SurfaceCard, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, BorderSubtle)) {
                     Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(PrimaryViolet.copy(0.16f), SurfaceCard))).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("مصنع التطبيقات بين إيديك", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text("حوّل فكرتك إلى تطبيق أندرويد متكامل مع المعاينة الحية والتصدير السحابي إلى APK بضغطة زر.", color = TextSecondary, fontSize = 14.sp, lineHeight = 22.sp)
+                        Text("مدعوم بمحرك Gemini AI الاحترافي لبناء تطبيقات أندرويد متكاملة وتصديرها إلى APK بضغطة زر.", color = TextSecondary, fontSize = 14.sp, lineHeight = 22.sp)
                         Button(onClick = { showCreate = true }, colors = ButtonDefaults.buttonColors(containerColor = PrimaryViolet), shape = RoundedCornerShape(14.dp)) {
                             Icon(Icons.Default.Add, null, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
                             Text("ابدأ مشروعك الأول", fontWeight = FontWeight.Bold)
@@ -285,7 +287,7 @@ fun AppFactoryHomeScreen(
                 }
             }
             item { Text("أدوات الاستوديو", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
-            item { StudioFeatureCard(Icons.Default.AutoAwesome, PrimaryViolet, "المساعد الذكي (AI Builder)", "اكتب فكرة التطبيق بالعربية لتوليد الكود تلقائياً", "مفعّل", null) }
+            item { StudioFeatureCard(Icons.Default.AutoAwesome, PrimaryViolet, "المساعد الذكي (Gemini AI)", "توليد كود احترافي مخصص حسب وصفك الدقيق", "Pro", null) }
             item { StudioFeatureCard(Icons.Default.PhoneAndroid, AccentCyan, "المعاينة الحية (Live Preview)", "شغّل وجرّب تطبيقك مباشرة داخل الاستوديو", "مفعّل", null) }
             item { StudioFeatureCard(Icons.Default.Code, SuccessGreen, "محرر الأكواد الذكي", "تحكم في ملفات Kotlin و XML داخل مشروعاتك", "مفعّل", null) }
             item { StudioFeatureCard(Icons.Default.Build, AmberGold, "البناء السحابي (APK Export)", "تصدير حزمة تثبيت أندرويد بضغطة زر", "مفعّل", null) }
@@ -333,11 +335,11 @@ fun ProjectWorkspaceScreen(project: FactoryProject, onBack: () -> Unit, onOpenAi
                 Surface(color = SurfaceCard, shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, BorderSubtle)) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("مساحة العمل جاهزة", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                        Text("جميع أدوات التطوير والمعاينة والتصدير السحابي لمشروع «${project.name}» مفعّلة بالكامل:", color = TextSecondary, fontSize = 13.sp)
+                        Text("جميع أدوات الذكاء الاصطناعي والمعاينة والتصدير لمشروع «${project.name}» مفعّلة بالكامل:", color = TextSecondary, fontSize = 13.sp)
                     }
                 }
             }
-            item { StudioFeatureCard(Icons.Default.AutoAwesome, PrimaryViolet, "المساعد الذكي (AI Builder)", "اكتب وصف التطبيق ليقوم الذكاء الاصطناعي ببنائه", "افتح الآن", onOpenAiBuilder) }
+            item { StudioFeatureCard(Icons.Default.AutoAwesome, PrimaryViolet, "المساعد الذكي (Gemini AI)", "اكتب تفاصيل التطبيق بالكامل لبنائه باحترافية", "افتح الآن", onOpenAiBuilder) }
             item { StudioFeatureCard(Icons.Default.PhoneAndroid, AccentCyan, "المعاينة الحية (Live Preview)", "شغّل وجرّب شاشة التطبيق وأزراره مباشرة", "افتح الآن", onOpenLivePreview) }
             item { StudioFeatureCard(Icons.Default.Code, SuccessGreen, "محرر الأكواد (Kotlin / XML)", "استعراض وتعديل ملفات المشروع البرمجية", "افتح الآن", onOpenCodeEditor) }
             item { StudioFeatureCard(Icons.Default.Build, AmberGold, "البناء السحابي (APK Export)", "تصدير حزمة تثبيت أندرويد بضغطة زر", "افتح الآن", onOpenCloudBuild) }
@@ -347,17 +349,26 @@ fun ProjectWorkspaceScreen(project: FactoryProject, onBack: () -> Unit, onOpenAi
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AiBuilderScreen(project: FactoryProject, onBack: () -> Unit, onApplyGeneratedCode: (String) -> Unit, onOpenLivePreview: () -> Unit, onOpenCodeEditor: () -> Unit) {
+fun AiBuilderScreen(project: FactoryProject, onBack: () -> Unit, onApplyGeneratedCode: (String) -> Unit, onOpenLivePreview: () -> Unit, onOpenCodeEditor: () -> Unit, onOpenCloudBuild: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val prefs = remember { context.getSharedPreferences("app_factory_cloud", Context.MODE_PRIVATE) }
+    var geminiKey by remember { mutableStateOf(prefs.getString("gemini_api_key", "") ?: "") }
     var prompt by remember { mutableStateOf("") }
+    var isGenerating by remember { mutableStateOf(false) }
     var summary by remember { mutableStateOf<String?>(null) }
-    val presets = listOf("تطبيق أذكار وتسبيح بعدّاد", "آلة حاسبة ذكية", "متجر إلكتروني لعرض المنتجات")
+    val presets = listOf(
+        "سبحة إلكترونية فخمة بألوان متعددة وزر Reset وإضافة أذكار وحفظ العداد",
+        "آلة حاسبة علمية مع سجل عمليات وتغيير الألوان",
+        "تطبيق مهام وملاحظات ذكي مع حفظ البيانات"
+    )
 
     Scaffold(
         containerColor = BgDeep,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceCard, titleContentColor = TextPrimary),
-                title = { Column { Text("المساعد الذكي (AI Builder)", fontSize = 17.sp, fontWeight = FontWeight.Bold); Text(project.name, fontSize = 12.sp, color = AccentCyan) } },
+                title = { Column { Text("المساعد الذكي (Gemini AI)", fontSize = 17.sp, fontWeight = FontWeight.Bold); Text(project.name, fontSize = 12.sp, color = AccentCyan) } },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowForward, "رجوع", tint = TextPrimary) } }
             )
         }
@@ -365,19 +376,55 @@ fun AiBuilderScreen(project: FactoryProject, onBack: () -> Unit, onApplyGenerate
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item {
                 Surface(color = SurfaceCard, shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, BorderSubtle)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Key, null, tint = AccentCyan, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("مفتاح Gemini API (اختياري - يُحفظ مرة واحدة)", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        }
+                        OutlinedTextField(
+                            value = geminiKey,
+                            onValueChange = {
+                                geminiKey = it.trim()
+                                prefs.edit().putString("gemini_api_key", geminiKey).apply()
+                            },
+                            label = { Text("AIzaSy... (اتركه فارغاً لاستخدام القوالب المطورة)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+            item {
+                Surface(color = SurfaceCard, shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, BorderSubtle)) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("صف فكرة تطبيقك بالعربية", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text("صف فكرة تطبيقك ومميزاته بالتفصيل", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             presets.forEach { item -> SuggestionChip(onClick = { prompt = item }, label = { Text(item, fontSize = 12.sp) }) }
                         }
-                        OutlinedTextField(value = prompt, onValueChange = { prompt = it }, label = { Text("اكتب وصف التطبيق هنا...") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = prompt, onValueChange = { prompt = it }, label = { Text("اكتب كل المميزات والألوان والأزرار التي تريدها...") }, minLines = 3, modifier = Modifier.fillMaxWidth())
                         Button(
-                            enabled = prompt.isNotBlank(),
-                            onClick = { val (s, c) = AiCodeGenerator.generate(project.name, prompt); onApplyGeneratedCode(c); summary = s },
-                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryViolet), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()
+                            enabled = prompt.isNotBlank() && !isGenerating,
+                            onClick = {
+                                isGenerating = true
+                                summary = null
+                                scope.launch {
+                                    val (s, c) = AiCodeGenerator.generateSmart(project.name, prompt, geminiKey)
+                                    onApplyGeneratedCode(c)
+                                    isGenerating = false
+                                    summary = s
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryViolet), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(50.dp)
                         ) {
-                            Icon(Icons.Default.AutoAwesome, null); Spacer(Modifier.width(8.dp))
-                            Text("توليد الكود وحفظه في المشروع", fontWeight = FontWeight.Bold)
+                            if (isGenerating) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.5.dp)
+                                Spacer(Modifier.width(10.dp))
+                                Text("جاري برمجة التطبيق بالذكاء الاصطناعي...", fontWeight = FontWeight.Bold)
+                            } else {
+                                Icon(Icons.Default.AutoAwesome, null); Spacer(Modifier.width(8.dp))
+                                Text("توليد الكود الاحترافي وحفظه", fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
@@ -385,16 +432,16 @@ fun AiBuilderScreen(project: FactoryProject, onBack: () -> Unit, onApplyGenerate
             summary?.let { msg ->
                 item {
                     Surface(color = SuccessGreen.copy(0.14f), shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, SuccessGreen.copy(0.5f))) {
-                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("تم توليد التطبيق بنجاح!", color = SuccessGreen, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("تم بناء التطبيق الاحترافي بنجاح!", color = SuccessGreen, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                             Text(msg, color = TextPrimary, fontSize = 13.sp)
-                            Button(onClick = onOpenLivePreview, colors = ButtonDefaults.buttonColors(containerColor = AccentCyan), modifier = Modifier.fillMaxWidth()) {
-                                Icon(Icons.Default.PhoneAndroid, null, modifier = Modifier.size(18.dp), tint = Color.Black); Spacer(Modifier.width(6.dp))
-                                Text("تشغيل ومعاينة التطبيق الآن", fontWeight = FontWeight.Bold, color = Color.Black)
+                            Button(onClick = onOpenCloudBuild, colors = ButtonDefaults.buttonColors(containerColor = AmberGold), modifier = Modifier.fillMaxWidth()) {
+                                Icon(Icons.Default.Build, null, modifier = Modifier.size(18.dp), tint = Color.Black); Spacer(Modifier.width(6.dp))
+                                Text("تصدير وبناء ملف APK الآن", fontWeight = FontWeight.Bold, color = Color.Black)
                             }
                             OutlinedButton(onClick = onOpenCodeEditor, modifier = Modifier.fillMaxWidth()) {
                                 Icon(Icons.Default.Code, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                                Text("معاينة الكود في المحرر", fontWeight = FontWeight.Bold)
+                                Text("مراجعة الكود في المحرر", fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -469,4 +516,3 @@ private fun StudioFeatureCard(icon: ImageVector, accent: Color, title: String, s
         }
     }
 }
-
