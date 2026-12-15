@@ -236,13 +236,27 @@ private object CloudBuilderEngine {
         withContext(Dispatchers.IO) {
             try {
                 val safeName = project.name.replace("\"", "'")
+                val manifestWithLauncher = """
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="$safeName" android:supportsRtl="true" android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+                """.trimIndent()
+
                 val files = mapOf(
+                    "gradle.properties" to "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\nkotlin.code.style=official\nandroid.nonTransitiveRClass=true",
                     "settings.gradle" to "pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\nrootProject.name = \"GeneratedApp\"\ninclude ':app'",
                     "build.gradle" to "plugins { id 'com.android.application' version '8.5.2' apply false; id 'org.jetbrains.kotlin.android' version '1.9.24' apply false }",
                     "app/build.gradle" to "plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }\nandroid { namespace 'com.generated.app'; compileSdk 34; defaultConfig { applicationId \"com.generated.app\"; minSdk 24; targetSdk 34; versionCode 1; versionName \"1.0\" }; compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }; kotlinOptions { jvmTarget = '17' }; buildFeatures { compose true }; composeOptions { kotlinCompilerExtensionVersion '1.5.14' } }\ndependencies { implementation platform('androidx.compose:compose-bom:2024.06.00'); implementation 'androidx.activity:activity-compose:1.9.0'; implementation 'androidx.compose.ui:ui'; implementation 'androidx.compose.material3:material3' }",
-                    "app/src/main/AndroidManifest.xml" to project.manifestCode.ifBlank { "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"><application android:label=\"$safeName\" android:supportsRtl=\"true\"><activity android:name=\".MainActivity\" android:exported=\"true\"><intent-filter><action android:name=\"android.intent.action.MAIN\"/><category android:name=\"android.intent.category.LAUNCHER\"/></intent-filter></activity></application></manifest>" },
-                    "app/src/main/java/com/generated/app/MainActivity.kt" to ensureLauncherIntent(project.mainCode),
-                    ".github/workflows/build.yml" to "name: Build Exported APK\non:\n  workflow_dispatch:\n  push:\n    branches: [ \"main\" ]\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-java@v4\n        with:\n          distribution: temurin\n          java-version: '17'\n      - uses: android-actions/setup-android@v4\n      - uses: gradle/actions/setup-gradle@v4\n        with:\n          gradle-version: '8.9'\n      - run: gradle assembleDebug\n      - uses: actions/upload-artifact@v4\n        with:\n          name: ${safeName.replace(" ", "_")}-APK\n          path: app/build/outputs/apk/debug/app-debug.apk"
+                    "app/src/main/AndroidManifest.xml" to manifestWithLauncher,
+                    "app/src/main/java/com/generated/app/MainActivity.kt" to project.mainCode,
+                    ".github/workflows/build.yml" to "name: Build Exported APK\non:\n  workflow_dispatch:\n  push:\n    branches: [ \"main\" ]\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-java@v4\n        with:\n          distribution: temurin\n          java-version: '17'\n      - uses: android-actions/setup-android@v4\n      - uses: gradle/actions/setup-gradle@v4\n        with:\n          gradle-version: '8.9'\n      - run: gradle assembleDebug\n      - uses: actions/upload-artifact@v4\n        with:\n          name: Exported-App-APK\n          path: app/build/outputs/apk/debug/app-debug.apk"
                 )
 
                 for ((path, content) in files) {
@@ -254,8 +268,6 @@ private object CloudBuilderEngine {
                 false to "حدث خطأ في الاتصال: ${e.localizedMessage ?: "تأكد من الإنترنت ورمز الأمان"}"
             }
         }
-
-    private fun ensureLauncherIntent(code: String): String = code
 
     private fun uploadFile(owner: String, repo: String, token: String, path: String, content: String): Pair<Boolean, String> {
         val apiUrl = "https://api.github.com/repos/$owner/$repo/contents/$path"
