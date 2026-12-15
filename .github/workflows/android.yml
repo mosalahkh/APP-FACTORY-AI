@@ -21,11 +21,12 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Set up consistent debug keystore
+      - name: Set up deterministic debug keystore
         run: |
+          sudo apt-get update && sudo apt-get install -y faketime
           mkdir -p ~/.android
           rm -f ~/.android/debug.keystore
-          keytool -genkeypair -v \
+          faketime -f "2026-01-01 00:00:00" keytool -genkeypair \
             -keystore ~/.android/debug.keystore \
             -storepass android \
             -alias androiddebugkey \
@@ -33,7 +34,6 @@ jobs:
             -keyalg RSA \
             -keysize 2048 \
             -validity 10000 \
-            -startdate "2026/01/01 00:00:00" \
             -dname "CN=Android Debug,O=APP FACTORY AI,C=EG"
 
       - name: Set up Gradle
