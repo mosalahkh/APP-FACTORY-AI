@@ -16,7 +16,7 @@ object AiCodeGenerator {
     ): Pair<String, String> = withContext(Dispatchers.IO) {
         val cleanKey = geminiApiKey.trim()
         if (cleanKey.isNotEmpty()) {
-            val models = listOf("gemini-2.5-flash", "gemini-2.0-flash")
+            val models = listOf("gemini-3.8-flash", "gemini-3.8-pro")
             var lastError = "تعذر الاتصال بخادم Gemini"
             for (model in models) {
                 val res = callGeminiApi(appName, prompt, cleanKey, model)
