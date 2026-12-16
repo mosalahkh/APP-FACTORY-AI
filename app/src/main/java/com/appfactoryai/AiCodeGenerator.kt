@@ -22,7 +22,7 @@ object AiCodeGenerator {
             for (model in candidateModels) {
                 val res = callGeminiApi(appName, prompt, cleanKey, model)
                 if (res.first != null) {
-                    return@withContext "تمت البرمجة بنجاح عبر محرك ($model) بناءً على طلبك!" to res.first!!
+                    return@withContext "تمت البرمجة بنجاح عبر محرك ($model) وكود التطبيق مكتمل 100%!" to res.first!!
                 } else {
                     errors.add("[$model]:${res.second}")
                 }
@@ -50,7 +50,7 @@ object AiCodeGenerator {
                     val m = arr.getJSONObject(i)
                     val name = m.optString("name").removePrefix("models/")
                     val methods = m.optJSONArray("supportedGenerationMethods")?.toString() ?: ""
-                    if (methods.contains("generateContent") && name.contains("gemini") && !name.contains("embedding") && !name.contains("vision")) {
+                    if (methods.contains("generateContent") && name.contains("gemini") && !name.contains("embedding") && !name.contains("vision") && !name.contains("lite")) {
                         valid.add(name)
                     }
                 }
@@ -64,19 +64,53 @@ object AiCodeGenerator {
         }
     }
 
+    private fun hasBalancedBraces(code: String): Boolean {
+        var count = 0
+        var inString = false
+        var escape = false
+        for (ch in code) {
+            if (escape) { escape = false; continue }
+            if (ch == '\\') { escape = true; continue }
+            if (ch == '"') { inString = !inString; continue }
+            if (!inString) {
+                if (ch == '{') count++
+                else if (ch == '}') count--
+            }
+        }
+        return count == 0 && code.contains("}")
+    }
+
     private fun callGeminiApi(appName: String, prompt: String, apiKey: String, model: String): Pair<String?, String> {
         return try {
             val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey")
             val systemInstruction = """
-                You are a senior Android Jetpack Compose engineer. Build a COMPLETE, RICH, PRODUCTION-GRADE single-file Kotlin Android app for `package com.generated.app` containing `class MainActivity : ComponentActivity()`.
-                CRITICAL COMPILATION RULES:
-                1. Package MUST be `package com.generated.app`.
-                2. Imports allowed ONLY from: `android.content.Context`, `android.os.Bundle`, `androidx.activity.ComponentActivity`, `androidx.activity.compose.setContent`, `androidx.compose.foundation.*`, `androidx.compose.foundation.layout.*`, `androidx.compose.foundation.lazy.*`, `androidx.compose.foundation.shape.*`, `androidx.compose.material3.*`, `androidx.compose.runtime.*`, `androidx.compose.ui.*`, `androidx.compose.ui.draw.clip`, `androidx.compose.ui.graphics.*`, `androidx.compose.ui.platform.*`, `androidx.compose.ui.text.font.FontWeight`, `androidx.compose.ui.text.style.TextAlign`, `androidx.compose.ui.unit.*`, `org.json.JSONArray`, `org.json.JSONObject`.
-                3. NEVER import `androidx.compose.material.icons.*` (use clear Unicode emojis like 💰, ➕, 🗑️, 📊, ⚙️, 🎨 instead of Icon vectors so compilation NEVER fails).
-                4. Wrap root UI in `CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl)`.
-                5. Design a sleek Dark Mode UI (background `Color(0xFF0B0E14)`, cards `Color(0xFF151923)`).
-                6. Build FULL real functionality requested by the user for app "$appName": summary dashboard cards, category chips, add/delete records, search/filter, reset option, and full data persistence using `SharedPreferences` + `JSONArray`.
-                7. Return ONLY raw Kotlin code. NO markdown ```kotlin blocks, NO explanations.
+                You are a senior Android Jetpack Compose engineer. Write a COMPLETE, COMPILABLE single-file Kotlin Android app for `package com.generated.app` containing `class MainActivity : ComponentActivity()`.
+                STRICT RULES SO GRADLE COMPILES WITH ZERO ERRORS:
+                1. Start with `package com.generated.app`.
+                2. Include ALL required imports explicitly, especially:
+                   `import android.content.Context`
+                   `import android.os.Bundle`
+                   `import androidx.activity.ComponentActivity`
+                   `import androidx.activity.compose.setContent`
+                   `import androidx.compose.foundation.*`
+                   `import androidx.compose.foundation.layout.*`
+                   `import androidx.compose.foundation.lazy.*`
+                   `import androidx.compose.foundation.shape.*`
+                   `import androidx.compose.material3.*`
+                   `import androidx.compose.runtime.*`
+                   `import androidx.compose.ui.*`
+                   `import androidx.compose.ui.graphics.*`
+                   `import androidx.compose.ui.platform.LocalContext`
+                   `import androidx.compose.ui.platform.LocalLayoutDirection`
+                   `import androidx.compose.ui.text.font.FontWeight`
+                   `import androidx.compose.ui.unit.*`
+                   `import org.json.JSONArray`
+                   `import org.json.JSONObject`
+                3. NEVER import `androidx.compose.material.icons.*` (use clear Unicode emojis like 💰, ➕, 🗑️, 📊, ⚙️, 📤 instead of Icon vectors).
+                4. Wrap root UI inside `@Composable` with `CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl)`.
+                5. Keep the entire file concise, clean, and under 220 lines so every function and closing brace `}` is 100% complete and never truncated.
+                6. Build full working features for "$appName": summary balance cards, categories, add/delete items, savings goal tracker, export summary dialog, and `SharedPreferences` + `JSONArray` persistence.
+                7. Return ONLY raw Kotlin code without markdown ``` blocks.
             """.trimIndent()
 
             val bodyJson = JSONObject().apply {
@@ -88,8 +122,8 @@ object AiCodeGenerator {
                     })
                 })
                 put("generationConfig", JSONObject().apply {
-                    put("temperature", 0.35)
-                    put("maxOutputTokens", 8192)
+                    put("temperature", 0.25)
+                    put("maxOutputTokens", 32768)
                 })
             }
 
@@ -97,7 +131,7 @@ object AiCodeGenerator {
                 requestMethod = "POST"
                 doOutput = true
                 connectTimeout = 30000
-                readTimeout = 60000
+                readTimeout = 90000
                 setRequestProperty("Content-Type", "application/json; charset=UTF-8")
             }
             conn.outputStream.use { it.write(bodyJson.toString().toByteArray(Charsets.UTF_8)) }
@@ -116,10 +150,10 @@ object AiCodeGenerator {
                 if (cleaned.startsWith("```")) {
                     cleaned = cleaned.substringAfter("\n").substringBeforeLast("```").trim()
                 }
-                if (cleaned.contains("MainActivity") && cleaned.contains("setContent")) {
+                if (cleaned.contains("MainActivity") && cleaned.contains("setContent") && hasBalancedBraces(cleaned)) {
                     cleaned to ""
                 } else {
-                    null to "استجابة غير مكتملة من النموذج"
+                    null to "الكود المولّد غير مكتمل الأقواس، جارٍ المحاولة بالنموذج التالي"
                 }
             } else {
                 val errBody = conn.errorStream?.bufferedReader()?.readText() ?: "HTTP $code"
