@@ -22,7 +22,7 @@ object AiCodeGenerator {
             for (model in candidateModels) {
                 val res = callGeminiApi(appName, prompt, cleanKey, model)
                 if (res.first != null) {
-                    return@withContext "تمت البرمجة بنجاح عبر محرك ($model) وكود التطبيق مكتمل 100%!" to res.first!!
+                    return@withContext "تمت البرمجة بنجاح عبر محرك ($model) وكود التطبيق جاهز 100% للبناء!" to res.first!!
                 } else {
                     errors.add("[$model]:${res.second}")
                 }
@@ -80,14 +80,19 @@ object AiCodeGenerator {
         return count == 0 && code.contains("}")
     }
 
+    private fun ensureOptInHeader(code: String): String {
+        if (code.contains("@file:OptIn(ExperimentalMaterial3Api::class)")) return code
+        return "@file:OptIn(ExperimentalMaterial3Api::class)\n" + code
+    }
+
     private fun callGeminiApi(appName: String, prompt: String, apiKey: String, model: String): Pair<String?, String> {
         return try {
             val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey")
             val systemInstruction = """
                 You are a senior Android Jetpack Compose engineer. Write a COMPLETE, COMPILABLE single-file Kotlin Android app for `package com.generated.app` containing `class MainActivity : ComponentActivity()`.
                 STRICT RULES SO GRADLE COMPILES WITH ZERO ERRORS:
-                1. Start with `package com.generated.app`.
-                2. Include ALL required imports explicitly, especially:
+                1. Line 1 MUST be `@file:OptIn(ExperimentalMaterial3Api::class)` followed by `package com.generated.app`.
+                2. Include ALL required imports explicitly:
                    `import android.content.Context`
                    `import android.os.Bundle`
                    `import androidx.activity.ComponentActivity`
@@ -151,7 +156,7 @@ object AiCodeGenerator {
                     cleaned = cleaned.substringAfter("\n").substringBeforeLast("```").trim()
                 }
                 if (cleaned.contains("MainActivity") && cleaned.contains("setContent") && hasBalancedBraces(cleaned)) {
-                    cleaned to ""
+                    ensureOptInHeader(cleaned) to ""
                 } else {
                     null to "الكود المولّد غير مكتمل الأقواس، جارٍ المحاولة بالنموذج التالي"
                 }
@@ -212,6 +217,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun buildProExpenseOrCustomCode(appName: String, desc: String): String = """
+@file:OptIn(ExperimentalMaterial3Api::class)
 package com.generated.app
 
 import android.content.Context
