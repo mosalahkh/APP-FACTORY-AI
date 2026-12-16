@@ -1,17 +1,40 @@
-name: Generate Permanent Keystore Base64
+name: Build APP FACTORY AI APK
+
 on:
   workflow_dispatch:
   push:
     branches: [ "main" ]
 
 jobs:
-  keygen:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - name: Generate and Print Base64 Keystore
-        run: |
-          keytool -genkeypair -v -keystore release.keystore -alias appfactory -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=AppFactory, O=MohamedSalah, C=EG"
-          echo "=== COPY BELOW THIS LINE ==="
-          base64 -w 0 release.keystore
-          echo ""
-          echo "=== COPY ABOVE THIS LINE ==="
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Decode Permanent Keystore
+        run: echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > app/release.keystore
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        run: gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-factory-ai-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
