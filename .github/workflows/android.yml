@@ -1,58 +1,17 @@
-name: Build APP FACTORY AI APK
-
+name: Generate Permanent Keystore Base64
 on:
   workflow_dispatch:
   push:
     branches: [ "main" ]
 
 jobs:
-  build:
+  keygen:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-
-      - name: Restore or create persistent debug keystore
-        id: cache-keystore
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: app-factory-ai-permanent-debug-keystore-v1
-
-      - name: Generate debug keystore if not cached
-        if: steps.cache-keystore.outputs.cache-hit != 'true'
+      - name: Generate and Print Base64 Keystore
         run: |
-          mkdir -p ~/.android
-          keytool -genkeypair \
-            -keystore ~/.android/debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=APP FACTORY AI,C=EG"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Build debug APK
-        run: gradle assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-factory-ai-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+          keytool -genkeypair -v -keystore release.keystore -alias appfactory -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=AppFactory, O=MohamedSalah, C=EG"
+          echo "=== COPY BELOW THIS LINE ==="
+          base64 -w 0 release.keystore
+          echo ""
+          echo "=== COPY ABOVE THIS LINE ==="
