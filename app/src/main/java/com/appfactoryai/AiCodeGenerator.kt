@@ -16,19 +16,52 @@ object AiCodeGenerator {
     ): Pair<String, String> = withContext(Dispatchers.IO) {
         val cleanKey = geminiApiKey.trim()
         if (cleanKey.isNotEmpty()) {
-            val models = listOf("gemini-3.8-flash", "gemini-3.8-pro")
-            var lastError = "تعذر الاتصال بخادم Gemini"
-            for (model in models) {
+            val discoveredModels = fetchAvailableModels(cleanKey)
+            val candidateModels = (discoveredModels + listOf("gemini-3.8-flash", "gemini-3.8-flash-preview", "gemini-2.5-flash")).distinct()
+            val errors = mutableListOf<String>()
+            for (model in candidateModels) {
                 val res = callGeminiApi(appName, prompt, cleanKey, model)
                 if (res.first != null) {
                     return@withContext "تمت البرمجة بنجاح عبر محرك ($model) بناءً على طلبك!" to res.first!!
                 } else {
-                    lastError = res.second
+                    errors.add("[$model]:${res.second}")
                 }
             }
-            return@withContext "⚠️ فشل الاتصال بـ Gemini API:\n$lastError\n\n(راجع مفتاح API أو الاتصال بالإنترنت، تم الإبقاء على الكود الحالي)" to buildErrorScreenCode(appName, lastError)
+            val fullError = errors.take(3).joinToString("\n\n")
+            return@withContext "⚠️ فشل الاتصال بـ Gemini API:\n$fullError" to buildErrorScreenCode(appName, fullError)
         }
         generateProOffline(appName, prompt)
+    }
+
+    private fun fetchAvailableModels(apiKey: String): List<String> {
+        return try {
+            val url = URL("https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 15000
+                readTimeout = 15000
+            }
+            if (conn.responseCode in 200..299) {
+                val json = JSONObject(conn.inputStream.bufferedReader().readText())
+                conn.disconnect()
+                val arr = json.optJSONArray("models") ?: return emptyList()
+                val valid = mutableListOf<String>()
+                for (i in 0 until arr.length()) {
+                    val m = arr.getJSONObject(i)
+                    val name = m.optString("name").removePrefix("models/")
+                    val methods = m.optJSONArray("supportedGenerationMethods")?.toString() ?: ""
+                    if (methods.contains("generateContent") && name.contains("gemini") && !name.contains("embedding") && !name.contains("vision")) {
+                        valid.add(name)
+                    }
+                }
+                valid.sortedByDescending { it.contains("flash") }
+            } else {
+                conn.disconnect()
+                emptyList()
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
     private fun callGeminiApi(appName: String, prompt: String, apiKey: String, model: String): Pair<String?, String> {
