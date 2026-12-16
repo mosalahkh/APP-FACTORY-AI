@@ -80,9 +80,42 @@ object AiCodeGenerator {
         return count == 0 && code.contains("}")
     }
 
-    private fun ensureOptInHeader(code: String): String {
-        if (code.contains("@file:OptIn(ExperimentalMaterial3Api::class)")) return code
-        return "@file:OptIn(ExperimentalMaterial3Api::class)\n" + code
+    private fun sanitizeAndInjectImports(rawCode: String): String {
+        val standardHeader = """
+            @file:OptIn(ExperimentalMaterial3Api::class)
+            package com.generated.app
+
+            import android.content.Context
+            import android.content.Intent
+            import android.os.Bundle
+            import androidx.activity.ComponentActivity
+            import androidx.activity.compose.setContent
+            import androidx.compose.animation.*
+            import androidx.compose.foundation.*
+            import androidx.compose.foundation.layout.*
+            import androidx.compose.foundation.lazy.*
+            import androidx.compose.foundation.shape.*
+            import androidx.compose.foundation.text.KeyboardOptions
+            import androidx.compose.material3.*
+            import androidx.compose.runtime.*
+            import androidx.compose.ui.*
+            import androidx.compose.ui.draw.*
+            import androidx.compose.ui.graphics.*
+            import androidx.compose.ui.platform.*
+            import androidx.compose.ui.text.font.FontWeight
+            import androidx.compose.ui.text.input.KeyboardType
+            import androidx.compose.ui.text.style.TextAlign
+            import androidx.compose.ui.text.style.TextOverflow
+            import androidx.compose.ui.unit.*
+            import org.json.JSONArray
+            import org.json.JSONObject
+        """.trimIndent()
+
+        val bodyLines = rawCode.lines().filterNot { line ->
+            val t = line.trim()
+            t.startsWith("@file:OptIn") || t.startsWith("package ") || t.startsWith("import ")
+        }
+        return standardHeader + "\n\n" + bodyLines.joinToString("\n").trim()
     }
 
     private fun callGeminiApi(appName: String, prompt: String, apiKey: String, model: String): Pair<String?, String> {
@@ -91,31 +124,12 @@ object AiCodeGenerator {
             val systemInstruction = """
                 You are a senior Android Jetpack Compose engineer. Write a COMPLETE, COMPILABLE single-file Kotlin Android app for `package com.generated.app` containing `class MainActivity : ComponentActivity()`.
                 STRICT RULES SO GRADLE COMPILES WITH ZERO ERRORS:
-                1. Line 1 MUST be `@file:OptIn(ExperimentalMaterial3Api::class)` followed by `package com.generated.app`.
-                2. Include ALL required imports explicitly:
-                   `import android.content.Context`
-                   `import android.os.Bundle`
-                   `import androidx.activity.ComponentActivity`
-                   `import androidx.activity.compose.setContent`
-                   `import androidx.compose.foundation.*`
-                   `import androidx.compose.foundation.layout.*`
-                   `import androidx.compose.foundation.lazy.*`
-                   `import androidx.compose.foundation.shape.*`
-                   `import androidx.compose.material3.*`
-                   `import androidx.compose.runtime.*`
-                   `import androidx.compose.ui.*`
-                   `import androidx.compose.ui.graphics.*`
-                   `import androidx.compose.ui.platform.LocalContext`
-                   `import androidx.compose.ui.platform.LocalLayoutDirection`
-                   `import androidx.compose.ui.text.font.FontWeight`
-                   `import androidx.compose.ui.unit.*`
-                   `import org.json.JSONArray`
-                   `import org.json.JSONObject`
-                3. NEVER import `androidx.compose.material.icons.*` (use clear Unicode emojis like 💰, ➕, 🗑️, 📊, ⚙️, 📤 instead of Icon vectors).
-                4. Wrap root UI inside `@Composable` with `CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl)`.
-                5. Keep the entire file concise, clean, and under 220 lines so every function and closing brace `}` is 100% complete and never truncated.
-                6. Build full working features for "$appName": summary balance cards, categories, add/delete items, savings goal tracker, export summary dialog, and `SharedPreferences` + `JSONArray` persistence.
-                7. Return ONLY raw Kotlin code without markdown ``` blocks.
+                1. Start with `package com.generated.app`.
+                2. NEVER import `androidx.compose.material.icons.*` (use clear Unicode emojis like 💰, ➕, 🗑️, 📊, ⚙️, 📤 instead of Icon vectors).
+                3. Wrap root UI inside `@Composable` with `CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl)`.
+                4. Keep the entire file concise, clean, and under 220 lines so every function and closing brace `}` is 100% complete and never truncated.
+                5. Build full working features for "$appName": summary balance cards, categories, add/delete items, savings goal tracker, export summary dialog, and `SharedPreferences` + `JSONArray` persistence.
+                6. Return ONLY raw Kotlin code without markdown ``` blocks.
             """.trimIndent()
 
             val bodyJson = JSONObject().apply {
@@ -156,7 +170,7 @@ object AiCodeGenerator {
                     cleaned = cleaned.substringAfter("\n").substringBeforeLast("```").trim()
                 }
                 if (cleaned.contains("MainActivity") && cleaned.contains("setContent") && hasBalancedBraces(cleaned)) {
-                    ensureOptInHeader(cleaned) to ""
+                    sanitizeAndInjectImports(cleaned) to ""
                 } else {
                     null to "الكود المولّد غير مكتمل الأقواس، جارٍ المحاولة بالنموذج التالي"
                 }
